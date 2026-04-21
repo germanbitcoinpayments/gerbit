@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kundenportal MVP</title>
+    <style>
+      body { font-family: Inter, Arial, sans-serif; margin: 0; background: #0b1020; color: #eef2ff; }
+      .wrap { max-width: 980px; margin: 0 auto; padding: 24px; }
+      .card { background: #121a33; border: 1px solid #2a3768; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+      input, textarea, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #42518a; background: #0f1630; color: #eef2ff; }
+      button { cursor: pointer; background: #2941a8; font-weight: 700; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      pre { white-space: pre-wrap; background: #0a1228; padding: 12px; border-radius: 8px; }
+      .muted { color: #aab4e0; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Kundenportal MVP</h1>
+      <p class="muted">Demo-Logins: <b>admin@agentur.local / Admin123!</b> oder <b>kunde@beispiel.de / Kunde123!</b></p>
+
+      <div class="card" id="loginCard">
+        <h2>Login</h2>
+        <div class="row">
+          <input id="email" placeholder="E-Mail" value="kunde@beispiel.de" />
+          <input id="password" type="password" placeholder="Passwort" value="Kunde123!" />
+        </div>
+        <button onclick="doLogin()">Einloggen</button>
+      </div>
+
+      <div id="app" style="display:none;">
+        <div class="card">
+          <h2>Mein Dashboard</h2>
+          <pre id="me"></pre>
+          <button onclick="loadProjects()">Projekte laden</button>
+          <pre id="projects"></pre>
+        </div>
+
+        <div class="card">
+          <h2>AI Seitenentwurf</h2>
+          <textarea id="prompt" rows="4" placeholder="Beschreibe deine gewünschte Seite..."></textarea>
+          <button onclick="generateAI()">KI-Entwurf erzeugen</button>
+          <pre id="ai"></pre>
+        </div>
+
+        <div class="card">
+          <h2>Seite bearbeiten (pg_1)</h2>
+          <input id="heroTitle" placeholder="Hero Titel" value="Neuer Hero Titel" />
+          <input id="heroText" placeholder="Hero Text" value="Neuer Hero Text" />
+          <input id="ctaText" placeholder="CTA Text" value="Jetzt anfragen" />
+          <div class="row">
+            <button onclick="saveDraft()">Entwurf speichern</button>
+            <button onclick="publish()">Veröffentlichen</button>
+          </div>
+          <pre id="editor"></pre>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      async function api(path, options = {}) {
+        const res = await fetch(path, {
+          headers: { 'Content-Type': 'application/json' },
+          ...options,
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || 'Fehler');
+        return body;
+      }
+
+      async function doLogin() {
+        try {
+          const email = document.getElementById('email').value;
+          const password = document.getElementById('password').value;
+          await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+          document.getElementById('loginCard').style.display = 'none';
+          document.getElementById('app').style.display = 'block';
+          const me = await api('/api/me');
+          document.getElementById('me').textContent = JSON.stringify(me, null, 2);
+        } catch (e) {
+          alert(e.message);
+        }
+      }
+
+      async function loadProjects() {
+        const projects = await api('/api/projects');
+        document.getElementById('projects').textContent = JSON.stringify(projects, null, 2);
+      }
+
+      async function generateAI() {
+        const prompt = document.getElementById('prompt').value;
+        const result = await api('/api/ai/generate-page', { method: 'POST', body: JSON.stringify({ prompt }) });
+        document.getElementById('ai').textContent = JSON.stringify(result, null, 2);
+      }
+
+      async function saveDraft() {
+        const payload = {
+          heroTitle: document.getElementById('heroTitle').value,
+          heroText: document.getElementById('heroText').value,
+          ctaText: document.getElementById('ctaText').value,
+        };
+        const result = await api('/api/pages/pg_1/draft', { method: 'POST', body: JSON.stringify(payload) });
+        document.getElementById('editor').textContent = 'Draft gespeichert:\n' + JSON.stringify(result.page, null, 2);
+      }
+
+      async function publish() {
+        const result = await api('/api/pages/pg_1/publish', { method: 'POST' });
+        document.getElementById('editor').textContent = 'Publiziert:\n' + JSON.stringify(result.page, null, 2);
+      }
+    </script>
+  </body>
+</html>
